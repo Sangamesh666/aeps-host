@@ -1,0 +1,308 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="X-UA-Compatible" content="ie=edge">
+  <title> Partner Transaction</title>
+  <link rel="stylesheet" href="partner-2.css">
+
+<style>
+.configuration input{
+    height: 30px;
+    width: 400px;
+    border: 1px solid #cccccc;
+    font-size: 20px;
+    padding: 2px;
+}
+.lang-box{
+	display: flex;
+	flex-direction: row;
+	flex-wrap:  wrap;
+	justify-content: flex-start;
+}
+
+
+.lang-box > div{
+	margin-right: 20px;
+}
+
+</style>
+
+<script src = "aeps-gateway-lib.js"></script>
+</head>
+
+<body>
+  <div class="top-ccontainer">
+    <h2>
+        Partner Website (dummy)
+      </h2>
+  </div>
+
+  <hr>
+
+
+  <div>
+  <p>
+<strong>
+Please select language:
+</strong>
+</p>
+
+	<div class = "lang-box">
+		<div>
+	 		 <input checked type="radio" id="english" name="aepslanguage" value="en">
+	  		<label for="english">English</label><br>
+		 </div>
+
+		<div>
+			  <input type="radio" id="hindi" name="aepslanguage" value="hi">
+			  <label for="hindi">Hindi</label><br>
+		 </div>
+
+
+		<div>
+			  <input type="radio" id="marathi" name="aepslanguage" value="mr">
+			  <label for="marathi">Marathi</label><br>
+		</div>
+
+
+		<div>
+			  <input type="radio" id="gujarati" name="aepslanguage" value="gu">
+			  <label for="gujarati">Gujarati</label><br>
+		</div>
+
+
+		<div>
+			  <input type="radio" id="kannada" name="aepslanguage" value="kn">
+			  <label for="kannada">Kannada</label><br>
+		</div>
+
+
+	  </div>
+  </div>
+
+
+  <div class="middle-section">
+    <button onclick="doAepslib()" class="btn"> Pay using Aadhaar Card (AePS) </button>
+  </div>
+
+  <div class="configuration">
+	  <br>
+		Balance ₹<span id="merchant_balance"></span>
+		<br><br>
+  	User Code <input type="text" id = "usercode" value = "37708001"> <br> <br>
+    Initiator Id <input type="text" id = "initiator-id" value="7676464686"> <br> <br>
+		Callback URL (optional) <input type="text" id= "callback-url" value="https://beta.ekoconnect.in:20011/connect/callback">
+
+  </div>
+
+    <div class="hidden-fields">
+
+        <input type="hidden" id= "timestamp" value="17513448491627">
+        <input type="hidden" id= "secretkey" value="8cf601w+UTzzsWEa77QTNWZSnzB0qukz/KmRQhKbV1U=">
+        <input type="hidden" id= "developerkey" value="becbbce45f79c6f5109f848acd540567">
+        <input type="hidden" id= "gateway-url" value="https://stagegateway.eko.in/v2/aeps">
+
+    </div>
+
+    <h1>
+        Message Event Received Data
+    </h1>
+    <div id="messages-received" style="max-width: 800px;"></div>
+
+  <script>
+
+
+    var aeps = new EkoAEPSGateway();
+    var languageElem = document.getElementsByName('aepslanguage');
+    var langCode;
+
+    var callback_url_custom_params = JSON.stringify({param1: 'value1',param2: 'value2'});
+		var callback_url_custom_headers = JSON.stringify({header1: 'header1val', header2: 'header2val'});
+    var messageBox = document.getElementById('messages-received');
+
+    function confirmCallback(data) {
+
+      console.log('============== debit hook data ========================', data);
+
+      messageBox.innerHTML += '<h3 class = "message"><pre>' + JSON.stringify(data) + '</pre></h3>';
+
+      getPreTransactionConfirmation(data);
+    }
+
+    function hndleFinalResponse(data) {
+
+      console.log('===================== final response data =================', data);
+
+
+      if(data.detail.response.data.tx_status === '0') {
+        // updateBalance();
+
+          messageBox.innerHTML += '<h3 class = "success"><pre>' + JSON.stringify(data) + '</pre></h3>';
+      } else if(data.detail.response.data.tx_status === '1') {
+          messageBox.innerHTML += '<h3 class = "error"><pre>' + JSON.stringify(data) + '</pre></h3>';
+      } else {
+        messageBox.innerHTML += '<h3 class = "confirm"><pre>' + JSON.stringify(data) + '</pre></h3>';
+      }
+
+
+    }
+
+
+
+
+    function getPreTransactionConfirmation(ekoresponse) {
+
+      if(ekoresponse.action === "debit-hook") {
+
+        console.log('======..debit-hook action ====', ekoresponse);
+
+        // var url = 'http://localhost:3009/connect/securedata/debit';
+
+        var url = '/connect/securedata/debit/v2';
+
+        var postdata = {};
+
+        if(ekoresponse.detail.data) {
+
+          eDetialData = ekoresponse.detail.data;
+          console.log('======= e data ', eDetialData);
+          postdata.data = ekoresponse.detail.data;
+          postdata.request_hash_params = ekoresponse.detail.request_hash_params;
+
+          // if(eDetialData.customer_id) {
+          // 	postdata.customer_id = eDetialData.customer_id;
+          // }
+
+          // if(eDetialData.amount) {
+          // 	postdata.amount = eDetialData.amount;
+          // }
+
+        }
+
+        console.log('e.detail postdata', postdata);
+
+        fetch(url, {
+          method: 'POST',
+          body: JSON.stringify(postdata),
+          headers:{
+            'Content-Type': 'application/json'
+          }
+        }).then((res) => res.json())
+        .catch(error => console.error('Error:', error))
+        .then((response) => {
+
+          var final_response = JSON.parse(JSON.stringify(response));
+          final_response.action = "go";
+          final_response.allow = true;
+
+          // final_response.allow = false;
+
+          // final_response.message = 'Some failure';
+
+          // var fr = {
+          // 	action: "go",
+          // 	allow: false,
+          // 	message: 'errot testing.......'
+          // };
+
+
+          var ekoReq = {
+            eko_gateway_request: final_response
+          };
+
+          if(final_response.action ==='go' && final_response.allow ===true) {
+
+            const rr = {
+              secret_key: final_response.secret_key,
+              secret_key_timestamp: final_response.secret_key_timestamp,
+              request_hash: final_response.request_hash
+            };
+
+
+            console.log('11111111111111111111111............', rr);
+            // aeps.confirmTransaction(rr);
+          }
+          if(final_response.action ==='go' && final_response.allow === false) {
+
+            console.log('2222222222222222222');
+
+            aeps.rejectTransaction(final_response.message);
+          }
+
+
+          console.log('vvvvvvvvvvvvvvvvvvvvvvvvvvvv', ekoReq);
+
+
+        }
+        );
+
+      }
+    }
+
+    function initAePS() {
+
+ for(var i = 0; i < languageElem.length; i++) {
+                if(languageElem[i].checked)
+
+langCode = languageElem[i].value;
+            }
+
+
+aeps.config({
+	partner_name: "Example Company INC",
+	initiator_logo_url: "https://example.com/my-logo.png",
+	initiator_id: "9962981729",
+	developer_key: "becbbce45f79c6f5109f848acd540567",
+	secret_key: "y4aNr2cuSuaX2fCsfXMVopqvaZtx9MKHCcsF73fHxvc=",
+	secret_key_timestamp: "1585999782835",
+	user_code: "20810200",
+	environment: "uat"
+});
+      aeps.setConfirmationCallbackFunction(confirmCallback);
+
+       aeps.setResponseCallbackFunction(hndleFinalResponse);
+
+     // aeps.setCallbackURL(document.getElementById('callback-url').value || '');
+
+    }
+
+    function doAepslib() {
+
+
+
+	initAePS();
+      aeps.open();
+
+      console.log('====================', aeps);
+
+    }
+
+
+
+	function updateBalance() {
+		const user_code = document.getElementById('usercode').value;
+
+		const balance_url = '/balance?usercode=' + user_code;
+    "https://stagegateway.eko.in/v2/aeps"
+
+		fetch(balance_url, {
+			method: 'GET',
+		}).then((res) => res.json())
+		.catch(error => console.error('Error:', error))
+		.then((response) => {
+			document.getElementById('merchant_balance').innerHTML = '<strong>' + response.balance || 0 + '</strong>';
+				console.log('BALANCE ............', response)
+		}
+	 );
+	}
+
+	updateBalance();
+  </script>
+
+</body>
+
+</html>
